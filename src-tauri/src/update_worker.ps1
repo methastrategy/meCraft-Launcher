@@ -168,6 +168,7 @@ try {
     try { Remove-RecoveryShortcut } catch { }
     try { Remove-StagedInstaller } catch { }
 } catch {
+    Write-Warning $_.Exception.Message
     $result = 'failed'
     $launchPath = $target
     if ($started) {

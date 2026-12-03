@@ -132,8 +132,13 @@ try {
         $env:MECRAFT_TEST_EXIT_CODE = $case.InstallerExit
         $env:MECRAFT_UPDATE_VERSION = $case.Version
         $env:MECRAFT_UPDATE_BACKUP = Join-Path $testDir ($case.Name + '-backup.exe')
-        $process = Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-File', $worker -Wait -PassThru -WindowStyle Hidden
-        if ($process.ExitCode -ne $case.WorkerExit) { throw "$($case.Name) worker returned $($process.ExitCode)" }
+        $stdout = Join-Path $testDir 'worker-output.txt'
+        $stderr = Join-Path $testDir 'worker-errors.txt'
+        $process = Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-File', $worker -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        if ($process.ExitCode -ne $case.WorkerExit) {
+            $diagnostic = (Get-Content -LiteralPath @($stdout, $stderr) -Raw) -join [Environment]::NewLine
+            throw "$($case.Name) worker returned $($process.ExitCode): $diagnostic"
+        }
         if ((Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $case.Expected).Hash) {
             throw "$($case.Name) left the wrong Launcher executable"
         }
