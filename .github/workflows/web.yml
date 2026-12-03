@@ -10,6 +10,16 @@ permissions:
   contents: read
 
 jobs:
+  windows-update-worker:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify update worker and rollback
+        shell: powershell
+        run: ./src-tauri/tests/update-worker.test.ps1
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15

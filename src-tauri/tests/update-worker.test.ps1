@@ -94,17 +94,23 @@ try {
     $env:MECRAFT_UPDATE_VERSION = '1.0.8'
     [IO.File]::Copy($old, $target, $true)
     if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
-    $env:MECRAFT_TEST_HOLD_MS = '5000'
+    # The fixture must outlive the worker's startup on a busy Windows runner.
+    $env:MECRAFT_TEST_HOLD_MS = '60000'
     $env:MECRAFT_UPDATE_BACKUP = Join-Path $testDir 'already-running-backup.exe'
     $runningApp = Start-Process -FilePath $target -PassThru -WindowStyle Hidden
     try {
         for ($attempt = 0; $attempt -lt 30 -and -not (Test-Path -LiteralPath $marker); $attempt++) {
             Start-Sleep -Milliseconds 100
         }
-        $process = Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-File', $worker -Wait -PassThru -WindowStyle Hidden
+        if (-not (Test-Path -LiteralPath $marker)) { throw 'The already-running test Launcher did not start' }
+        $process = Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-File', $worker -PassThru -WindowStyle Hidden
+        if (-not $process.WaitForExit(20000)) {
+            Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
+            throw 'The worker did not return while the Launcher was running'
+        }
         $runningApp.Refresh()
         if ($process.ExitCode -ne 1 -or $runningApp.HasExited -or (Test-Path -LiteralPath $env:MECRAFT_UPDATE_BACKUP)) {
-            throw 'The worker interfered with an already-running Launcher'
+            throw "The worker interfered with an already-running Launcher (worker exit $($process.ExitCode), Launcher exited $($runningApp.HasExited))"
         }
         if ([IO.File]::ReadAllText($marker) -ne 'old') { throw 'The worker started an extra Launcher' }
     } finally {
