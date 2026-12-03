@@ -115,6 +115,7 @@ try {
         if ([IO.File]::ReadAllText($marker) -ne 'old') { throw 'The worker started an extra Launcher' }
     } finally {
         if (-not $runningApp.HasExited) { Stop-Process -Id $runningApp.Id }
+        if (-not $runningApp.WaitForExit(5000)) { throw 'The already-running test Launcher did not exit' }
         Remove-Item Env:MECRAFT_TEST_HOLD_MS -ErrorAction SilentlyContinue
     }
 

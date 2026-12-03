@@ -120,7 +120,7 @@ try {
     $running = @(Get-Process -Name 'mecraft-launcher' -ErrorAction SilentlyContinue | Where-Object {
         try {
             $processPath = $_.Path
-            -not $processPath -or (Get-CanonicalPath $processPath) -ieq $target
+            -not $_.HasExited -and (-not $processPath -or (Get-CanonicalPath $processPath) -ieq $target)
         } catch { $true }
     })
     if ($running.Count -gt 0) {
