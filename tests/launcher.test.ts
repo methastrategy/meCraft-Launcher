@@ -1,3 +1,4 @@
+import launcherPackage from '../package.json';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 vi.mock('../src/launcher-updater', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/launcher-updater')>(),
@@ -800,9 +801,10 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
       const library = vi.spyOn(portal as any, 'loadMeDocLibrary').mockResolvedValue(undefined);
       const launcher = structuredClone(registry.products.find(product => product.id === 'mecraft')!);
       const installer = launcher.channels.find(channel => channel.type === 'windows-exe')!;
-      installer.version = '1.15';
-      installer.releaseTag = '1.15';
-      installer.url = 'https://github.com/methastrategy/meCraft/releases/download/1.15/meCraft_1.15_x64-setup.exe';
+      const newerVersion = `${Number(launcherPackage.version.split('.')[0]) + 1}.0`;
+      installer.version = newerVersion;
+      installer.releaseTag = newerVersion;
+      installer.url = `https://github.com/methastrategy/meCraft/releases/download/${newerVersion}/meCraft_${newerVersion}_x64-setup.exe`;
       let respond!: (response: Response) => void;
       const fetchCatalog = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
         new Promise<Response>(resolve => { respond = resolve; }),
