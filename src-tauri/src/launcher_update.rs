@@ -851,6 +851,7 @@ mod tests {
                     .join("target/release/bundle/msi")
                     .join(format!("meCraft_{version}_x64_en-US.msi"))
             });
+        let is_exe = installer.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe"));
         let installer_bytes = std::fs::read(installer).unwrap();
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -901,7 +902,7 @@ mod tests {
             .unwrap();
         let signature = Signature::decode(std::str::from_utf8(&signature_bytes).unwrap()).unwrap();
         public_key.verify(&bytes, &signature, true).unwrap();
-        verify_authenticode(&bytes, &publisher, false).await.unwrap();
+        verify_authenticode(&bytes, &publisher, is_exe).await.unwrap();
         assert!(
             signature
                 .trusted_comment()
