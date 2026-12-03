@@ -2,12 +2,20 @@ name: Build signed Launcher preview
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Installer validation mode
+        type: choice
+        required: true
+        options: [signed, unsigned-qa]
+        default: signed
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: inputs.mode == 'signed'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -96,3 +104,27 @@ jobs:
           if ($env:EXPECTED_THUMBPRINT -match '^[0-9A-Fa-f]{40}$') {
             Remove-Item -LiteralPath "Cert:/CurrentUser/My/$env:EXPECTED_THUMBPRINT" -ErrorAction SilentlyContinue
           }
+
+  unsigned-install-qa:
+    if: inputs.mode == 'unsigned-qa'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      - name: Build a private unsigned installer and test it on the runner
+        shell: pwsh
+        run: |
+          npm run desktop:build -- --ci --bundles nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Content -Raw 'package.json' | ConvertFrom-Json).version
+          node scripts/test-windows-install.cjs "src-tauri/target/release/bundle/nsis/meCraft_${version}_x64-setup.exe"
