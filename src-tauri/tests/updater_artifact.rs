@@ -18,7 +18,7 @@ fn signed_installer_matches_the_configured_key_and_version() {
         .join("target/release/bundle/msi")
         .join(format!("meCraft_{version}_x64_en-US.msi")));
     let signed_data = fs::read(&installer).unwrap();
-    let encoded_signature = fs::read_to_string(installer.with_extension("msi.sig")).unwrap();
+    let encoded_signature = fs::read_to_string(format!("{install}.sig", install = installer.display())).unwrap();
     let decoded_signature = STANDARD.decode(encoded_signature.trim()).unwrap();
     let signature = Signature::decode(std::str::from_utf8(&decoded_signature).unwrap()).unwrap();
 
