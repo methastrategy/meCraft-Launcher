@@ -49,7 +49,7 @@ try {
     [IO.File]::WriteAllText($configPath, $config)
     Push-Location $repo
     try {
-        npm run desktop:build -- --bundles nsis --config $configPath
+        npm run desktop:build -- --ci --bundles nsis --config $configPath
         if ($LASTEXITCODE -ne 0) { throw 'Signed Launcher build failed.' }
         $version = (Get-Content -Raw -LiteralPath (Join-Path $repo 'package.json') | ConvertFrom-Json).version
         $installer = Join-Path $repo "src-tauri/target/release/bundle/nsis/meCraft_$($version)_x64-setup.exe"

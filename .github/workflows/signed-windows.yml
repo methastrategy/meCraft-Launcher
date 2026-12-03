@@ -76,6 +76,9 @@ jobs:
           Copy-Item -LiteralPath $source -Destination "launcher-preview-artifacts/$asset"
           Copy-Item -LiteralPath "$source.sig" -Destination "launcher-preview-artifacts/$asset.sig"
 
+      - name: Verify clean installation and upgrades on the Windows runner
+        run: node scripts/test-windows-install.cjs launcher-preview-artifacts/mecraft.exe
+
       - name: Upload signed preview artifacts
         uses: actions/upload-artifact@v4
         with:
