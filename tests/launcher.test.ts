@@ -6,8 +6,8 @@ vi.mock('../src/launcher-updater', async (importOriginal) => ({
   clearLauncherUpdateResult: vi.fn().mockResolvedValue(undefined),
 }));
 import { checkLauncherDownload, formatLauncherVersion } from '../src/launcher-updater';
-import registry from '../../../catalog/registry.json';
-import { setupMockDom } from '../../../packages/studio-shell/tests/mock-dom';
+import registry from '../catalog/registry.json';
+import { setupMockDom } from '../packages/studio-shell/tests/mock-dom';
 import {
   getDefaultCatalog,
   createLauncherBridge,

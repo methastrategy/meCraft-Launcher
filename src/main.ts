@@ -43,7 +43,7 @@ import {
   takeLauncherUpdateResult,
   type LauncherDownloadCheck,
 } from './launcher-updater';
-import catalogSeed from '../../../catalog/registry.json';
+import catalogSeed from '../catalog/registry.json';
 import {
   DEFAULT_DESKTOP_CATALOG_V2_URL,
   DEFAULT_WEB_CATALOG_V2_URL,

@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore JS build script without .d.ts
-import { buildCatalogFiles, validateCatalogRegistry } from '../../../scripts/build-catalog.js';
-import { setupMockDom } from '../../../packages/studio-shell/tests/mock-dom';
+import { buildCatalogFiles, validateCatalogRegistry } from '../scripts/build-catalog.js';
+import { setupMockDom } from '../packages/studio-shell/tests/mock-dom';
 import { MeCraftsPortal } from '../src/main';
 import { parseMeDocCatalog } from '../src/medoc-package';
 import {
