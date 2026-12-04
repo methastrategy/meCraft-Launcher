@@ -57,7 +57,7 @@ function Remove-RecoveryShortcut {
     if (-not [IO.File]::Exists($recoveryShortcut)) { return }
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut($recoveryShortcut)
-    if ($shortcut.TargetPath -ieq $backup) {
+    if ($shortcut.TargetPath -and (Get-CanonicalPath $shortcut.TargetPath) -ieq (Get-CanonicalPath $backup)) {
         [IO.File]::Delete($recoveryShortcut)
     }
 }

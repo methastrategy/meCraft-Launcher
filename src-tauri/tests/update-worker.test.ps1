@@ -70,6 +70,11 @@ try {
     if (-not (Test-Path -LiteralPath $marker) -or [IO.File]::ReadAllText($marker) -ne 'new') {
         throw 'The worker did not start the new Launcher after the lock was released'
     }
+    if (Test-Path -LiteralPath $env:MECRAFT_UPDATE_RECOVERY_SHORTCUT) {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($env:MECRAFT_UPDATE_RECOVERY_SHORTCUT)
+        throw "Successful update left the recovery shortcut ($($shortcut.TargetPath) versus $env:MECRAFT_UPDATE_BACKUP)"
+    }
 
     Get-Process -Name 'mecraft-launcher' -ErrorAction SilentlyContinue | Where-Object { $_.Path -ieq $target } | ForEach-Object {
         if (-not $_.WaitForExit(5000)) { throw 'The test Launcher did not exit' }
