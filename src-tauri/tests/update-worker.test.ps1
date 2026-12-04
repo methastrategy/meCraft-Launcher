@@ -231,7 +231,12 @@ try {
         }
         $shell = New-Object -ComObject WScript.Shell
         $shortcut = $shell.CreateShortcut($env:MECRAFT_UPDATE_RECOVERY_SHORTCUT)
-        if (-not (Test-Path -LiteralPath $env:MECRAFT_UPDATE_RECOVERY_SHORTCUT) -or $shortcut.TargetPath -ine $env:MECRAFT_UPDATE_BACKUP) {
+        $expectedLink = Join-Path $testDir 'expected-recovery.lnk'
+        $expected = $shell.CreateShortcut($expectedLink)
+        $expected.TargetPath = $env:MECRAFT_UPDATE_BACKUP
+        $expected.Save()
+        $expectedTarget = $shell.CreateShortcut($expectedLink).TargetPath
+        if (-not (Test-Path -LiteralPath $env:MECRAFT_UPDATE_RECOVERY_SHORTCUT) -or $shortcut.TargetPath -ine $expectedTarget) {
             throw 'Interrupted update did not preserve a usable recovery shortcut'
         }
         Start-Process -FilePath $env:MECRAFT_UPDATE_RECOVERY_SHORTCUT
