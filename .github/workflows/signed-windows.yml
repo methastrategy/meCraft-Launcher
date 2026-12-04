@@ -2,16 +2,38 @@ name: Build signed Launcher preview
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Installer validation mode
+        type: choice
+        required: true
+        options: [signed, unsigned-qa]
+        default: signed
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: inputs.mode == 'signed'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check signing configuration
+        shell: pwsh
+        env:
+          HAS_CERTIFICATE: ${{ secrets.MECRAFT_WINDOWS_CERTIFICATE_BASE64 != '' && secrets.MECRAFT_WINDOWS_CERTIFICATE_PASSWORD != '' }}
+          HAS_UPDATER_KEY: ${{ secrets.MECRAFT_UPDATER_PRIVATE_KEY != '' }}
+          PUBLISHER_THUMBPRINT: ${{ vars.MECRAFT_SIGNING_THUMBPRINT }}
+          TIMESTAMP_URL: ${{ vars.MECRAFT_SIGNING_TIMESTAMP_URL }}
+        run: |
+          if ($env:HAS_CERTIFICATE -ne 'true' -or $env:HAS_UPDATER_KEY -ne 'true' -or
+              $env:PUBLISHER_THUMBPRINT -notmatch '^[0-9A-Fa-f]{40}$' -or
+              $env:TIMESTAMP_URL -notmatch '^https://') {
+            throw 'Configure the Windows signing certificate, publisher, timestamp URL and existing updater key before building a signed release.'
+          }
 
       - uses: actions/setup-node@v4
         with:
@@ -96,3 +118,27 @@ jobs:
           if ($env:EXPECTED_THUMBPRINT -match '^[0-9A-Fa-f]{40}$') {
             Remove-Item -LiteralPath "Cert:/CurrentUser/My/$env:EXPECTED_THUMBPRINT" -ErrorAction SilentlyContinue
           }
+
+  unsigned-install-qa:
+    if: inputs.mode == 'unsigned-qa'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      - name: Build a private unsigned installer and test it on the runner
+        shell: pwsh
+        run: |
+          npm run desktop:build -- --ci --bundles nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Content -Raw 'package.json' | ConvertFrom-Json).version
+          node scripts/test-windows-install.cjs "src-tauri/target/release/bundle/nsis/meCraft_${version}_x64-setup.exe"

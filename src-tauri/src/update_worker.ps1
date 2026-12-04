@@ -11,6 +11,28 @@ $started = $false
 $alreadyRunning = $false
 $updateLock = $null
 
+function Get-CanonicalPath([string]$path) {
+    $fullPath = [IO.Path]::GetFullPath($path)
+    if (-not $fullPath.Contains('~')) { return $fullPath }
+    if (-not ('MeCraft.UpdatePaths' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace MeCraft {
+    public static class UpdatePaths {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        public static extern uint GetLongPathNameW(string path, StringBuilder output, uint length);
+    }
+}
+'@
+    }
+    $buffer = [Text.StringBuilder]::new(32768)
+    $length = [MeCraft.UpdatePaths]::GetLongPathNameW($fullPath, $buffer, $buffer.Capacity)
+    if ($length -eq 0 -or $length -ge $buffer.Capacity) { throw 'Could not resolve Windows installation path.' }
+    return $buffer.ToString()
+}
+
 function Write-UpdateResult([string]$value) {
     $next = $resultPath + '.next'
     $previous = $resultPath + '.previous'
@@ -35,7 +57,7 @@ function Remove-RecoveryShortcut {
     if (-not [IO.File]::Exists($recoveryShortcut)) { return }
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut($recoveryShortcut)
-    if ($shortcut.TargetPath -ieq $backup) {
+    if ($shortcut.TargetPath -and (Get-CanonicalPath $shortcut.TargetPath) -ieq (Get-CanonicalPath $backup)) {
         [IO.File]::Delete($recoveryShortcut)
     }
 }
@@ -85,8 +107,8 @@ try {
     }
     $registered = (Get-ItemProperty -LiteralPath $registryPath -ErrorAction Stop).InstallLocation
     if (-not $registered) { throw 'Registered installation location is missing.' }
-    $registered = [IO.Path]::GetFullPath($registered.Trim('"')).TrimEnd('\', '/')
-    $target = [IO.Path]::GetFullPath($target)
+    $registered = (Get-CanonicalPath ($registered.Trim('"'))).TrimEnd('\', '/')
+    $target = Get-CanonicalPath $target
     if ([IO.Path]::GetFileName($target) -ine 'mecraft-launcher.exe' -or
         [IO.Path]::GetDirectoryName($target) -ine $registered) {
         throw 'The current Launcher is not the registered installation.'
@@ -96,7 +118,10 @@ try {
     }
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw 'Current Launcher is missing.' }
     $running = @(Get-Process -Name 'mecraft-launcher' -ErrorAction SilentlyContinue | Where-Object {
-        try { $_.Path -ieq $target } catch { $false }
+        try {
+            $processPath = $_.Path
+            -not $_.HasExited -and (-not $processPath -or (Get-CanonicalPath $processPath) -ieq $target)
+        } catch { $true }
     })
     if ($running.Count -gt 0) {
         $alreadyRunning = $true
@@ -143,6 +168,7 @@ try {
     try { Remove-RecoveryShortcut } catch { }
     try { Remove-StagedInstaller } catch { }
 } catch {
+    Write-Warning $_.Exception.Message
     $result = 'failed'
     $launchPath = $target
     if ($started) {

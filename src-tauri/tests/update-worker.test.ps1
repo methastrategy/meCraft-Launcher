@@ -70,6 +70,11 @@ try {
     if (-not (Test-Path -LiteralPath $marker) -or [IO.File]::ReadAllText($marker) -ne 'new') {
         throw 'The worker did not start the new Launcher after the lock was released'
     }
+    if (Test-Path -LiteralPath $env:MECRAFT_UPDATE_RECOVERY_SHORTCUT) {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($env:MECRAFT_UPDATE_RECOVERY_SHORTCUT)
+        throw "Successful update left the recovery shortcut ($($shortcut.TargetPath) versus $env:MECRAFT_UPDATE_BACKUP)"
+    }
 
     Get-Process -Name 'mecraft-launcher' -ErrorAction SilentlyContinue | Where-Object { $_.Path -ieq $target } | ForEach-Object {
         if (-not $_.WaitForExit(5000)) { throw 'The test Launcher did not exit' }
@@ -94,21 +99,28 @@ try {
     $env:MECRAFT_UPDATE_VERSION = '1.0.8'
     [IO.File]::Copy($old, $target, $true)
     if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
-    $env:MECRAFT_TEST_HOLD_MS = '5000'
+    # The fixture must outlive the worker's startup on a busy Windows runner.
+    $env:MECRAFT_TEST_HOLD_MS = '60000'
     $env:MECRAFT_UPDATE_BACKUP = Join-Path $testDir 'already-running-backup.exe'
     $runningApp = Start-Process -FilePath $target -PassThru -WindowStyle Hidden
     try {
         for ($attempt = 0; $attempt -lt 30 -and -not (Test-Path -LiteralPath $marker); $attempt++) {
             Start-Sleep -Milliseconds 100
         }
-        $process = Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-File', $worker -Wait -PassThru -WindowStyle Hidden
+        if (-not (Test-Path -LiteralPath $marker)) { throw 'The already-running test Launcher did not start' }
+        $process = Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-File', $worker -PassThru -WindowStyle Hidden
+        if (-not $process.WaitForExit(20000)) {
+            Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
+            throw 'The worker did not return while the Launcher was running'
+        }
         $runningApp.Refresh()
         if ($process.ExitCode -ne 1 -or $runningApp.HasExited -or (Test-Path -LiteralPath $env:MECRAFT_UPDATE_BACKUP)) {
-            throw 'The worker interfered with an already-running Launcher'
+            throw "The worker interfered with an already-running Launcher (worker exit $($process.ExitCode), Launcher exited $($runningApp.HasExited))"
         }
         if ([IO.File]::ReadAllText($marker) -ne 'old') { throw 'The worker started an extra Launcher' }
     } finally {
         if (-not $runningApp.HasExited) { Stop-Process -Id $runningApp.Id }
+        if (-not $runningApp.WaitForExit(5000)) { throw 'The already-running test Launcher did not exit' }
         Remove-Item Env:MECRAFT_TEST_HOLD_MS -ErrorAction SilentlyContinue
     }
 
@@ -125,8 +137,13 @@ try {
         $env:MECRAFT_TEST_EXIT_CODE = $case.InstallerExit
         $env:MECRAFT_UPDATE_VERSION = $case.Version
         $env:MECRAFT_UPDATE_BACKUP = Join-Path $testDir ($case.Name + '-backup.exe')
-        $process = Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-File', $worker -Wait -PassThru -WindowStyle Hidden
-        if ($process.ExitCode -ne $case.WorkerExit) { throw "$($case.Name) worker returned $($process.ExitCode)" }
+        $stdout = Join-Path $testDir 'worker-output.txt'
+        $stderr = Join-Path $testDir 'worker-errors.txt'
+        $process = Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-File', $worker -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        if ($process.ExitCode -ne $case.WorkerExit) {
+            $diagnostic = (Get-Content -LiteralPath @($stdout, $stderr) -Raw) -join [Environment]::NewLine
+            throw "$($case.Name) worker returned $($process.ExitCode): $diagnostic"
+        }
         if ((Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $case.Expected).Hash) {
             throw "$($case.Name) left the wrong Launcher executable"
         }
@@ -214,7 +231,12 @@ try {
         }
         $shell = New-Object -ComObject WScript.Shell
         $shortcut = $shell.CreateShortcut($env:MECRAFT_UPDATE_RECOVERY_SHORTCUT)
-        if (-not (Test-Path -LiteralPath $env:MECRAFT_UPDATE_RECOVERY_SHORTCUT) -or $shortcut.TargetPath -ine $env:MECRAFT_UPDATE_BACKUP) {
+        $expectedLink = Join-Path $testDir 'expected-recovery.lnk'
+        $expected = $shell.CreateShortcut($expectedLink)
+        $expected.TargetPath = $env:MECRAFT_UPDATE_BACKUP
+        $expected.Save()
+        $expectedTarget = $shell.CreateShortcut($expectedLink).TargetPath
+        if (-not (Test-Path -LiteralPath $env:MECRAFT_UPDATE_RECOVERY_SHORTCUT) -or $shortcut.TargetPath -ine $expectedTarget) {
             throw 'Interrupted update did not preserve a usable recovery shortcut'
         }
         Start-Process -FilePath $env:MECRAFT_UPDATE_RECOVERY_SHORTCUT
