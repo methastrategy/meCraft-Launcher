@@ -1,3 +1,4 @@
+import { accountAvatarUrl } from './account-avatar';
 /**
  * @file auth.ts
  * @mecraft/core-bridge — Centralized Authentication, Entitlements & License Engine.
@@ -224,8 +225,9 @@ export function getTierBadge(tier: SubscriptionTier): { label: string; color: st
  */
 export function saveAuthSession(session: AuthSession): void {
   try {
-    setStorageItem(AUTH_STORAGE_KEY, JSON.stringify(session));
-    notifyListeners(session, true);
+    const stored = { ...session, user: { ...session.user, avatarUrl: accountAvatarUrl(session.user.avatarUrl) } };
+    setStorageItem(AUTH_STORAGE_KEY, JSON.stringify(stored));
+    notifyListeners(stored, true);
   } catch (err) {
     console.warn('[core-bridge:auth] Failed to persist auth session:', err);
   }
@@ -240,6 +242,7 @@ export function getAuthSession(): AuthSession | null {
     if (!raw) return null;
     const session: AuthSession = JSON.parse(raw);
     if (!session || !session.user) return null;
+    session.user.avatarUrl = accountAvatarUrl(session.user.avatarUrl);
 
     // Check if offline grace period is still valid
     if (!isOfflineGraceValid(session)) {
@@ -279,7 +282,7 @@ export function createMockAuthSession(
       id: `usr_${Math.random().toString(36).substring(2, 9)}`,
       email,
       fullName: email.split('@')[0],
-      avatarUrl: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(email)}`,
+
       tier,
       createdAt: new Date().toISOString(),
     },

@@ -5,6 +5,7 @@
  */
 
 import { SubscriptionTier, DEFAULT_OFFLINE_GRACE_DAYS } from './auth';
+import { accountAvatarUrl } from './account-avatar';
 
 export type StudioAccessLevel = 'full' | 'basic' | 'locked';
 
@@ -152,9 +153,7 @@ export function calculateEntitlements(params: {
     email: params.email,
     tier: params.tier,
     fullName: params.fullName || params.email.split('@')[0],
-    avatarUrl:
-      params.avatarUrl ||
-      `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(params.email)}`,
+    avatarUrl: accountAvatarUrl(params.avatarUrl),
     storageUsedBytes: params.storageUsedBytes || 0,
     storageLimitBytes,
     studios,
