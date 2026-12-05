@@ -637,8 +637,8 @@ describe('meCraft Launcher Core & Catalog Engine', () => {
       // Security audit query
       (portal as any).handleAiPrompt('audit security');
       const auditReply = portal.aiChatMessages[portal.aiChatMessages.length - 1];
-      expect(auditReply.text).toContain('Local Security Audit');
-      expect(auditReply.text).toContain('100% Client-Side RAM');
+      expect(auditReply.text).toContain('Security audit demo');
+      expect(auditReply.text).toContain('No code or network scan was run.');
     });
 
     it('supports real folder opening and updates workspace hierarchy', async () => {

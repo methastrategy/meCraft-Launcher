@@ -5,6 +5,7 @@
 
 export * from './clip-bus';
 export * from './auth';
+export * from './account-avatar';
 export * from './entitlements';
 export * from './updater';
 export * from './thai-utils';

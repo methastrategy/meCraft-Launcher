@@ -9744,3 +9744,7 @@ code, pre, kbd, samp, .font-mono, [class*="version"], [class*="hash"], [class*="
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 768px) {
+  #btn-lang, .portal-auth-btn, .filter-pill { min-width: 44px; min-height: 44px; }
+}

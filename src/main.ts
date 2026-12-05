@@ -17,6 +17,7 @@ import {
   importAuthSyncCode,
   checkUrlAuthHandoff,
   calculateEntitlements,
+  accountAvatarUrl,
   isEntitlementsOfflineValid,
   hasStudioAccess,
   hasFeatureAccess,
@@ -2235,7 +2236,7 @@ console.log(initializeStudio(pdfStudio));`,
           email: cached.email,
           tier: cached.tier as SubscriptionTier,
           fullName: cached.full_name,
-          avatarUrl: cached.avatar_url,
+          avatarUrl: accountAvatarUrl(cached.avatar_url),
           storageUsedBytes: cached.storage_used_bytes || 0,
           storageLimitBytes: cached.storage_limit_bytes || 104857600,
           studios,
@@ -2255,7 +2256,7 @@ console.log(initializeStudio(pdfStudio));`,
               email: cached.email,
               fullName: cached.full_name || cached.email.split('@')[0],
               tier: cached.tier as SubscriptionTier,
-              avatarUrl: cached.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cached.email)}`,
+              avatarUrl: accountAvatarUrl(cached.avatar_url),
               createdAt: new Date(cached.synced_at || now).toISOString(),
             },
             accessToken: cached.access_token || '',
@@ -2421,7 +2422,7 @@ console.log(initializeStudio(pdfStudio));`,
   private async syncSupabaseSession(supabaseSession: { user: any; access_token: string; refresh_token?: string; expires_at?: number }) {
     let tier: SubscriptionTier = 'free_member';
     let fullName = supabaseSession.user.user_metadata?.full_name || supabaseSession.user.email?.split('@')[0] || 'meCraft User';
-    let avatarUrl = supabaseSession.user.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(supabaseSession.user.email || 'user')}`;
+    let avatarUrl = accountAvatarUrl(supabaseSession.user.user_metadata?.avatar_url);
     let createdAt = supabaseSession.user.created_at || new Date().toISOString();
     let storageUsedBytes = 0;
     let storageLimitBytes = 104857600;
@@ -2438,7 +2439,7 @@ console.log(initializeStudio(pdfStudio));`,
         if (profile) {
           if (profile.tier) tier = profile.tier as SubscriptionTier;
           if (profile.full_name) fullName = profile.full_name;
-          if (profile.avatar_url) avatarUrl = profile.avatar_url;
+          avatarUrl = accountAvatarUrl(profile.avatar_url) ?? avatarUrl;
           if (profile.created_at) createdAt = profile.created_at;
           if (profile.storage_used_bytes !== undefined && profile.storage_used_bytes !== null) {
             storageUsedBytes = Number(profile.storage_used_bytes);
@@ -3334,7 +3335,7 @@ console.log(initializeStudio(pdfStudio));`,
               <button type="button" class="ide-ai-chip" data-ai-chip="explain">💡 ${isTh ? 'อธิบายโค้ด' : 'Explain'}</button>
               <button type="button" class="ide-ai-chip" data-ai-chip="summarize">📝 ${isTh ? 'สรุปเนื้อหา' : 'Summarize'}</button>
               <button type="button" class="ide-ai-chip" data-ai-chip="format">⚡ ${isTh ? 'จัดฟอร์แมต' : 'Format'}</button>
-              <button type="button" class="ide-ai-chip" data-ai-chip="audit">🛡️ ${isTh ? 'ตรวจความปลอดภัย' : 'Audit'}</button>
+              <button type="button" class="ide-ai-chip" data-ai-chip="audit">🛡️ ${isTh ? 'ตัวอย่างการตรวจ' : 'Audit Demo'}</button>
             </div>
 
             <div class="ide-ai-composer">
@@ -7905,10 +7906,10 @@ console.log(initializeStudio(pdfStudio));`,
           aiReply = 'Error: **' + activeFile.name + '** is not valid JSON.';
         }
       } else {
-        aiReply = activeFile ? 'Formatted line breaks and indentation for **' + activeFile.name + '**.' : 'No active file.';
+        aiReply = activeFile ? 'Formatting demo for **' + activeFile.name + '**. No file was changed.' : 'No active file.';
       }
     } else if (lower.includes('audit') || lower.includes('security')) {
-      aiReply = '🛡️ **meCraft Local Security Audit:**\n• Privacy Invariant: Verified (100% Client-Side RAM)\n• Cloud Leaks: 0 Detected\n• Third-Party Trackers: 0\n• File Sandboxing: Enforced.';
+      aiReply = this.lang === 'th' ? 'ตัวอย่างการตรวจความปลอดภัย ยังไม่ได้สแกนโค้ดหรือเครือข่าย' : 'Security audit demo. No code or network scan was run.';
     } else {
       aiReply = 'Understood. Working on "' + trimmed + '" strictly in local RAM. Let me know if you want me to explain code, format documents, or inspect studios.';
     }
